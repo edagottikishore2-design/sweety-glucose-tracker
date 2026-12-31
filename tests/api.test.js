@@ -86,3 +86,41 @@ test("January rollover, inclusive dates, rounding and empty days", async () => {
   assert.equal(r.daily.average, 91);
   assert.equal((await b.get("/reports?day=2024-02-29")).body.daily.count, 0);
 });
+
+test("moving a reading across months updates both reports and keeps other users private", async () => {
+  const from = "2020-02-29";
+  const to = "2020-03-01";
+  const {
+    body: { id },
+  } = await add(a, 1, 104, from).expect(201);
+  await add(b, 1, 200, from).expect(201);
+  const report = async () =>
+    (await a.get("/reports?day=" + to).expect(200)).body;
+  const beforeMove = await report();
+  assert.deepEqual(beforeMove.previous, {
+    count: 1,
+    high: 104,
+    low: 104,
+    average: 104,
+  });
+  assert.equal(beforeMove.daily.count, 0);
+
+  await a
+    .put("/readings/" + id)
+    .send({ day: to, slot: 2, value: 115 })
+    .expect(200);
+  const moved = await report();
+  assert.equal(moved.previous.count, 0);
+  assert.equal(moved.mtd.average, 115);
+  assert.deepEqual(moved.readings, [{ id, day: to, slot: 2, value: 115 }]);
+  assert.deepEqual(moved.trend, [{ day: to, average: 115 }]);
+
+  await a.delete("/readings/" + id).expect(204);
+  const removed = await report();
+  assert.equal(removed.daily.count, 0);
+  assert.deepEqual(removed.trend, []);
+  assert.equal(
+    (await b.get("/reports?day=" + to).expect(200)).body.previous.average,
+    200,
+  );
+});
