@@ -24,8 +24,9 @@ try {
   await page.getByLabel("Email").fill("demo@example.com");
   await page.getByLabel("Password").fill("DemoOnly!2026");
   // Simulate a gateway outage, then recover without reloading the page.
-  await page.route("**/api/reports?*", (route) =>
-    route.fulfill({ status: 503, body: "Service unavailable" }),
+  await page.route(
+    "**/api/reports?*",
+    (route) => route.fulfill({ status: 503, body: "Service unavailable" }),
     { times: 1 },
   );
   await button("Sign in");
@@ -43,8 +44,27 @@ try {
   await snap("add");
   await input.fill("39");
   await button("Save reading");
-  await page.getByRole("alert").waitFor();
+  const expectIssue = async (field, message) => {
+    await page.getByRole("alert").filter({ hasText: message }).waitFor();
+    await field.locator("xpath=self::*[@aria-invalid='true']").waitFor();
+    assert.equal(await field.getAttribute("aria-describedby"), "reading-error");
+    await page.locator("#reading-error").waitFor();
+    assert(await field.evaluate((el) => el === document.activeElement));
+  };
+  await expectIssue(input, "whole number");
   await input.fill("118");
+  const date = page.getByRole("dialog").getByLabel("Date", { exact: true });
+  const original = await date.inputValue();
+  await date.fill("2999-01-01");
+  await button("Save reading");
+  await expectIssue(date, "future");
+  await date.fill(original);
+  const slot = page.getByLabel("Time slot");
+  await slot.selectOption("0");
+  await button("Save reading");
+  await expectIssue(slot, "already exists");
+  await slot.selectOption("3");
+  assert.equal(await slot.getAttribute("aria-invalid"), null);
   await button("Save reading");
   await page.getByText("4 of 4").waitFor();
   await button("Edit After dinner");

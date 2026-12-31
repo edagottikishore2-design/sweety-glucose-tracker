@@ -18,10 +18,17 @@ export function validDay(day) {
   );
 }
 export function validate({ day, slot, value }) {
-  if (!validDay(day)) return "Please choose a valid date.";
-  if (day > today()) return "Date cannot be in the future.";
-  if (!Number.isInteger(slot) || !slots[slot]) return "Choose a time slot.";
-  if (value == null || value === "") return "Please enter a glucose value.";
+  if (!validDay(day))
+    return { field: "day", message: "Please choose a valid date." };
+  if (day > today())
+    return { field: "day", message: "Date cannot be in the future." };
+  if (!Number.isInteger(slot) || !slots[slot])
+    return { field: "slot", message: "Choose a time slot." };
+  if (value == null || value === "")
+    return { field: "value", message: "Please enter a glucose value." };
   if (!Number.isInteger(value) || value < 40 || value > 600)
-    return "Enter a whole number between 40 and 600 mg/dl.";
+    return {
+      field: "value",
+      message: "Enter a whole number between 40 and 600 mg/dl.",
+    };
 }

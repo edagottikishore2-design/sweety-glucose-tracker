@@ -1,14 +1,23 @@
 import React, { useState, useEffect, useRef } from "react";
 import { slots, today, validate } from "../../../../shared/readings.js";
 import { api } from "../../services/api";
-import ErrorText from "../common/ErrorText";
+
 export default function Editor({ initial, close, refresh }) {
   const ref = useRef();
-  const [error, setError] = useState(""),
+  const [error, setError] = useState(null),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     ref.current.showModal();
   }, []);
+  useEffect(() => {
+    if (error?.field)
+      ref.current.querySelector('[name="' + error.field + '"]')?.focus();
+  }, [error]);
+  function feedback(name) {
+    return error?.field === name
+      ? { "aria-invalid": true, "aria-describedby": "reading-error" }
+      : {};
+  }
   const { id, remove } = initial;
   async function submit(e) {
     e.preventDefault();
@@ -18,8 +27,9 @@ export default function Editor({ initial, close, refresh }) {
       slot: Number(form.get("slot")),
       value: form.get("value") === "" ? null : Number(form.get("value")),
     };
-    const msg = !remove && validate(data);
-    if (msg) return setError(msg);
+    const issue = !remove && validate(data);
+    if (issue) return setError(issue);
+    setError(null);
     setBusy(true);
     try {
       await api(
@@ -29,13 +39,13 @@ export default function Editor({ initial, close, refresh }) {
       );
       refresh(remove ? initial.day : data.day);
     } catch (err) {
-      setError(err.message);
+      setError(err);
       setBusy(false);
     }
   }
   return (
     <dialog ref={ref} onCancel={close} aria-labelledby="heading">
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit} onChange={() => setError(null)} noValidate>
         <h2 id="heading">
           {remove ? "Delete reading?" : id ? "Edit reading" : "Add reading"}
         </h2>
@@ -50,6 +60,8 @@ export default function Editor({ initial, close, refresh }) {
               Date
               <input
                 name="day"
+                {...feedback("day")}
+                required
                 type="date"
                 defaultValue={initial.day}
                 max={today()}
@@ -57,7 +69,12 @@ export default function Editor({ initial, close, refresh }) {
             </label>
             <label>
               Time slot
-              <select name="slot" defaultValue={initial.slot}>
+              <select
+                name="slot"
+                {...feedback("slot")}
+                required
+                defaultValue={initial.slot}
+              >
                 {slots.map((s, i) => (
                   <option key={s} value={i}>
                     {s}
@@ -69,6 +86,8 @@ export default function Editor({ initial, close, refresh }) {
               Glucose value (mg/dl)
               <input
                 name="value"
+                {...feedback("value")}
+                required
                 type="number"
                 inputMode="numeric"
                 defaultValue={initial.value}
@@ -77,7 +96,11 @@ export default function Editor({ initial, close, refresh }) {
             </label>
           </>
         )}
-        <ErrorText text={error} />
+        {error && (
+          <p id="reading-error" role="alert">
+            {error.message}
+          </p>
+        )}
         <footer>
           <button type="button" onClick={close} disabled={busy}>
             Cancel

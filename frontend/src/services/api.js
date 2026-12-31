@@ -13,7 +13,9 @@ export async function api(path, method = "GET", data = {}, signal) {
   const body = await r.json();
   if (!r.ok) {
     if (r.status === 401 && !["me", "login"].includes(path)) location.reload();
-    throw Error(body.message);
+    const error = new Error(body.message);
+    error.field = body.field;
+    throw error;
   }
   return body;
 }

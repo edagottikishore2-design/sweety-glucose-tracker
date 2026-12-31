@@ -28,14 +28,19 @@ export function readingController(query) {
   async function save(req, res) {
     const { day, slot, value } = req.body;
     const err = validate(req.body);
-    if (err) return fail(res, err);
+    if (err) return res.status(400).json(err);
     const owner = req.user.id,
       id = req.params.id;
     if (id && !(await findReading(query, [owner, id])).length)
       return fail(res, "Reading not found.", 404);
     const existing = await otherReadings(query, [owner, day, id || 0]);
     if (existing.length >= 4)
-      return fail(res, "You can add only 4 readings per day.", 409);
+      return res
+        .status(409)
+        .json({
+          field: "day",
+          message: "You can add only 4 readings per day.",
+        });
     const args = [owner, day, slot, value];
     try {
       const [row] = id
@@ -45,11 +50,11 @@ export function readingController(query) {
       res.status(id ? 200 : 201).json(row);
     } catch (e) {
       if (e.code === "23505")
-        return fail(
-          res,
-          "A reading already exists for " + slots[slot] + " on this date.",
-          409,
-        );
+        return res.status(409).json({
+          field: "slot",
+          message:
+            "A reading already exists for " + slots[slot] + " on this date.",
+        });
       throw e;
     }
   }
