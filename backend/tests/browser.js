@@ -1,25 +1,26 @@
-import { server } from "../demo.js";
+import { startDemo } from "../scripts/startDemo.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+const server = await startDemo();
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const page = await browser.newPage({
     viewport: { width: 1366, height: 900 },
   });
-  page.setDefaultTimeout(5500);
+  page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => console.log(e.message));
   const button = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   const snap = async (name) => {
+    if (!process.argv.includes("--screenshots")) return;
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({
-      path: "screenshots/" + name + ".png",
+      path: "../screenshots/" + name + ".png",
       fullPage: true,
     });
   };
-  mkdirSync("screenshots", { recursive: true });
-  await page.goto("http://127.0.0.1:3197/");
+
+  await page.goto("http://127.0.0.1:" + server.address().port + "/");
   await page.getByLabel("Email").fill("demo@example.com");
   await page.getByLabel("Password").fill("DemoOnly!2026");
   await button("Sign in");

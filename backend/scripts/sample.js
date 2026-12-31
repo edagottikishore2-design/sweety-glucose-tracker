@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { today } from "./shared.js";
+import { today } from "../../shared/readings.js";
 export async function seed(db, password) {
   if (!password || password.length < 8 || Buffer.byteLength(password) > 72)
     throw Error("Set DEMO_PASSWORD (8 characters minimum, 72 bytes maximum)");

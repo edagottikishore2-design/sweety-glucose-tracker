@@ -2,8 +2,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { PGlite } from "@electric-sql/pglite";
-import { schema } from "../db.js";
-import { createApp } from "../app.js";
+import { schema } from "../src/config/db.js";
+import { createApp } from "../src/app.js";
 const db = new PGlite(),
   app = createApp(db);
 const a = request.agent(app),

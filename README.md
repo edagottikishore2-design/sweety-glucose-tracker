@@ -6,21 +6,43 @@ A personal glucose log built with React, Express and PostgreSQL. Record up to fo
 
 [Add reading](screenshots/add.png) · [Month to date](screenshots/month.png) · [Mobile layout](screenshots/mobile.png)
 
-## Try it locally
+## Project structure
 
-Use Node.js 24 and npm. Run commands from the repository root.
+- **backend/src** contains the Express application and server. The central router mounts authentication and protected reading and report routes. Feature repositories hold SQL, and the report service computes summaries.
+- **backend/database** contains the PostgreSQL schema. **backend/scripts** contains the demo and seed entry points.
+- **frontend/src/app** contains the React entry component, authentication screen, dashboard and global styles. Reusable UI lives in **components**, date helpers in **lib**, and HTTP calls in **services**.
+- **shared/readings.js** defines slots, calendar rules and validation for both sides.
+- **backend/tests** contains API and browser tests.
+
+## Run the two apps separately
+
+Use Node.js 24 and npm. Each app has its own package.json, package-lock.json and node_modules. Keep the shared folder alongside both apps. The root package contains optional shortcuts only.
+
+**Terminal 1 — Express API with sample data**
 
 ```sh
+cd backend
 npm ci
-npm run build
 npm run demo
 ```
 
-Open http://127.0.0.1:3197 and sign in with **demo@example.com** and **DemoOnly!2026**. This preview uses in-memory PostgreSQL via PGlite and resets on exit. Stop it before running the browser test.
+**Terminal 2 — React development server**
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173 and sign in with **demo@example.com** and **DemoOnly!2026**. The demo uses in-memory PostgreSQL via PGlite and resets on exit. For persistent storage use the PostgreSQL instructions below.
+
+Vite proxies /api to http://127.0.0.1:3000 so the browser uses same-origin session cookies. If the demo prints a different port, copy frontend/.env.example to frontend/.env, set API_TARGET to the printed backend URL and restart Vite. Neither app needs an install at the repository root.
 
 ## Run with PostgreSQL
 
 ### Docker Compose
+
+From the repository root run the commands below. The image builds React separately and serves the production assets from Express.
 
 ```sh
 docker compose up --build -d
@@ -38,26 +60,27 @@ CREATE ROLE sweety LOGIN PASSWORD 'sweety_local';
 CREATE DATABASE sweety OWNER sweety;
 ```
 
-2. Copy `.env.example` to `.env` (PowerShell: `Copy-Item .env.example .env`). Set DATABASE_URL for your database. PORT defaults to 3000. Use NODE_ENV=development locally. Production cookies require HTTPS. DEMO_PASSWORD is used only for seeding.
-3. Run the commands below. Startup and seeding both apply schema.sql. The seed creates a fictional account and 63 days of sample data, leaving an existing demo account untouched.
+2. Inside backend, copy .env.example to .env (PowerShell: `Copy-Item .env.example .env`). Set DATABASE_URL. PORT defaults to 3000. Use NODE_ENV=development locally. Production cookies require HTTPS. DEMO_PASSWORD is for seeding only. Existing root .env files are supported as a fallback.
+3. Stop the temporary demo. Inside backend, run the following. Skip seeding to start empty.
 
 ```sh
 npm ci
-npm run build
 npm run seed
-npm start
+npm run dev
 ```
 
-Express serves both the built React client and API at http://localhost:3000. Rebuild after editing the client. To start empty, skip seeding and create an account.
+The API applies backend/database/schema.sql on startup. The seed creates a fictional account and 63 days of sample data. Keep the frontend terminal running. For production, run `npm run build` inside frontend and `npm start` inside backend. Express serves frontend/dist when present.
 
-## Tests
+## Tests and shortcuts
 
-- `npm test` runs the API suite using an isolated in-memory PostgreSQL database. It covers session invalidation, ownership, input boundaries, duplicate slots, the daily limit, editing, deletion, pagination, empty reports, rounding and the January rollover.
-- `npm run build` followed by `node tests/browser.js` requires Google Chrome and port 3197. It starts its own temporary demo, tests registration, sign-in, invalid input and reading changes, checks the mobile layout and regenerates the screenshots.
+- From the root, `npm run setup` installs both packages. The commands `npm test`, `npm run build`, `npm run demo`, `npm run seed` and `npm start` forward to the relevant package.
+- Inside backend, `npm test` checks authentication, ownership, validation, pagination, date boundaries and report updates with isolated PostgreSQL.
+- From the root, `npm run build` then `npm run test:browser` tests the built UI in Chrome with a temporary demo on a free port. To refresh screenshots, run `npm run test:browser -- --screenshots` inside backend.
+
 
 ## API
 
-Send JSON for writes. Registration and login set an HTTP-only session cookie. Use the same cookie for subsequent requests.
+The routes below also accept the /api prefix used by Vite. Send JSON for writes. Registration and login set an HTTP-only session cookie. Use the same cookie for subsequent requests.
 
 | Method and path | Purpose |
 | --- | --- |

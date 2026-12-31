@@ -1,15 +1,18 @@
 FROM node:24-alpine AS build
-WORKDIR /app
-COPY package*.json ./
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
 RUN npm ci
-COPY . .
-RUN npm run build && npm prune --omit=dev
+COPY frontend/ ./
+COPY shared/ /app/shared/
+RUN npm run build
 
 FROM node:24-alpine
-WORKDIR /app
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY package.json *.js schema.sql ./
+WORKDIR /app/backend
+COPY backend/package*.json ./
+RUN npm ci --omit=dev
+COPY backend/ ./
+COPY shared/ /app/shared/
+COPY --from=build /app/frontend/dist /app/frontend/dist
 USER node
 EXPOSE 3000
-CMD ["npm","start"]
+CMD ["npm", "start"]
