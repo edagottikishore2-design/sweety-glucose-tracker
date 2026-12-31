@@ -1,0 +1,70 @@
+import { server } from "../demo.js";
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1366, height: 900 },
+  });
+  page.setDefaultTimeout(5500);
+  page.on("pageerror", (e) => console.log(e.message));
+  const button = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const snap = async (name) => {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({
+      path: "screenshots/" + name + ".png",
+      fullPage: true,
+    });
+  };
+  mkdirSync("screenshots", { recursive: true });
+  await page.goto("http://127.0.0.1:3197/");
+  await page.getByLabel("Email").fill("demo@example.com");
+  await page.getByLabel("Password").fill("DemoOnly!2026");
+  await button("Sign in");
+  await page.getByText("3 of 4").waitFor();
+  await snap("dashboard");
+  await button("Month to date");
+  await snap("month");
+  await button("Previous month");
+  await button("Add reading");
+  const input = page.getByLabel("Glucose value (mg/dl)");
+  await input.fill("118");
+  await snap("add");
+  await input.fill("39");
+  await button("Save reading");
+  await page.getByRole("alert").waitFor();
+  await input.fill("118");
+  await button("Save reading");
+  await page.getByText("4 of 4").waitFor();
+  await button("Edit After dinner");
+  await input.fill("125");
+  await button("Save changes");
+  await page
+    .locator(".slot")
+    .last()
+    .locator("b")
+    .filter({ hasText: "125" })
+    .waitFor();
+  await button("Delete After dinner");
+  await button("Delete");
+  await page.getByText("3 of 4").waitFor();
+  await button("Daily");
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert(
+    await page.evaluate(() => document.documentElement.scrollWidth <= 390),
+  );
+  await snap("mobile");
+  await button("Sign out");
+  await button("New to Sweety? Create account");
+  await page.getByLabel("Full name").fill("Test");
+  await page.getByLabel("Email").fill(Date.now() + "@example.com");
+  await page.getByLabel("Password").fill("BrowserTest1");
+  await button("Create account");
+  await page.getByText("0 of 4").waitFor();
+  console.log("Browser flows passed");
+} finally {
+  await browser.close();
+  server.close();
+}
