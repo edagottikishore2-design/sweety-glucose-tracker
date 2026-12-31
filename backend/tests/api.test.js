@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events";
+import { deleteExpiredSessions, startSessionCleanup } from "../src/auth/sessionCleanup.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
@@ -123,4 +125,29 @@ test("moving a reading across months updates both reports and keeps other users 
     (await b.get("/reports?day=" + to).expect(200)).body.previous.average,
     200,
   );
+});
+
+test("cleanup removes expired sessions and preserves active logins", async () => {
+  await db.query(
+    "INSERT INTO sessions(digest, owner_id, expires) SELECT 'expired-' || id, id, now() - interval '1 minute' FROM users",
+  );
+  const result = await deleteExpiredSessions(db);
+  assert.equal(result.affectedRows, 2);
+  await a.get("/me").expect(200);
+  await b.get("/me").expect(200);
+  const repeat = await deleteExpiredSessions(db);
+  assert.equal(repeat.affectedRows, 0);
+});
+
+test("cleanup runs at startup and hourly until the server closes", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const server = new EventEmitter();
+  const query = t.mock.fn(async () => {});
+  startSessionCleanup({ query }, server);
+  assert.equal(query.mock.callCount(), 1);
+  t.mock.timers.tick(60 * 60 * 1000);
+  assert.equal(query.mock.callCount(), 2);
+  server.emit("close");
+  t.mock.timers.tick(60 * 60 * 1000);
+  assert.equal(query.mock.callCount(), 2);
 });

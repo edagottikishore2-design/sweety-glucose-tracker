@@ -103,5 +103,5 @@ Example reading body
 
 - Dates follow Asia/Kolkata. Slots 0–3 represent fasting, after breakfast, after lunch and after dinner. The unique user/date/slot constraint and four allowed slot values enforce the cap even with concurrent writes.
 - Values are whole numbers from 40 through 600 mg/dl. Averages use all readings in the inclusive range and display one decimal place. The trend connects recorded daily averages through the selected date. Missing days have no points.
-- Passwords use bcrypt with cost 12. Only session token digests are stored. Sessions expire after seven days. All reading queries use the authenticated user ID.
-- This is a demonstration with fictional data. With more time I would add per-user time zones, automated session cleanup, managed schema migrations, accessibility testing and database backups before handling real health data.
+- Passwords use bcrypt with cost 12. Only session token digests are stored. Sessions expire after seven days. The Express server removes expired sessions on startup and every hour. All reading queries use the authenticated user ID.
+- This is a demonstration with fictional data. With more time I would add per-user time zones, managed schema migrations, accessibility testing and database backups before handling real health data.
