@@ -22,24 +22,34 @@ import Trend from "../../components/reports/Trend";
 export default function Dashboard({ user, logout }) {
   const [day, setDay] = useState(today),
     [version, reload] = useState(0),
-    [data, setData] = useState(),
+    [result, setResult] = useState(),
     [edit, setEdit] = useState(),
     [error, setError] = useState("");
   useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
     let active = true;
     setError("");
-    api("reports?day=" + day)
-      .then((r) => {
-        if (active) setData({ ...r, day });
+    api("reports?day=" + day, "GET", {}, controller.signal)
+      .then((data) => {
+        if (active) setResult({ day, version, data });
       })
-      .catch((e) => {
-        if (active) setError(e.message);
-      });
+      .catch(() => {
+        if (active) setResult({ day, version, failed: true });
+      })
+      .finally(() => clearTimeout(timer));
     return () => {
       active = false;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, [day, version]);
-  const rows = data?.day === day ? data.readings : [];
+
+  // A save can invalidate a report even if the selected day stays the same.
+  const current =
+    result?.day === day && result.version === version ? result : null;
+  const data = current?.data;
+  const rows = data?.readings ?? [];
   const free = slots.findIndex((_, i) => !rows.some((r) => r.slot === i));
   return (
     <>
@@ -97,6 +107,7 @@ export default function Dashboard({ user, logout }) {
             </div>
             <button
               className="primary"
+              disabled={!data}
               onClick={() =>
                 free === -1
                   ? setError("You can add only 4 readings per day.")
@@ -109,7 +120,7 @@ export default function Dashboard({ user, logout }) {
           </div>
         </div>
         <ErrorText text={error} />
-        {data?.day === day ? (
+        {data ? (
           <>
             <Report day={day} data={data} />
             <div className="grid">
@@ -158,8 +169,15 @@ export default function Dashboard({ user, logout }) {
               <Trend day={day} points={data.trend} />
             </div>
           </>
+        ) : current?.failed ? (
+          <section className="card">
+            <ErrorText text="Could not load your report. Check your connection and try again." />
+            <button className="primary" onClick={() => reload((n) => n + 1)}>
+              Retry report
+            </button>
+          </section>
         ) : (
-          !error && <p>Loading…</p>
+          <p role="status">Loading report…</p>
         )}
         {edit && (
           <Editor

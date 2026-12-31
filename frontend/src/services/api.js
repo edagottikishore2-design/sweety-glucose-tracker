@@ -1,6 +1,7 @@
-export async function api(path, method = "GET", data = {}) {
+export async function api(path, method = "GET", data = {}, signal) {
   const r = await fetch("/api/" + path, {
     method,
+    signal,
     ...(method === "GET"
       ? {}
       : {

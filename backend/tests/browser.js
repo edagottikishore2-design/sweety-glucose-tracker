@@ -23,7 +23,15 @@ try {
   await page.goto("http://127.0.0.1:" + server.address().port + "/");
   await page.getByLabel("Email").fill("demo@example.com");
   await page.getByLabel("Password").fill("DemoOnly!2026");
+  // Simulate a gateway outage, then recover without reloading the page.
+  await page.route("**/api/reports?*", (route) =>
+    route.fulfill({ status: 503, body: "Service unavailable" }),
+    { times: 1 },
+  );
   await button("Sign in");
+  await page.getByRole("alert").filter({ hasText: "Could not load" }).waitFor();
+  assert(await page.getByRole("button", { name: "Add reading" }).isDisabled());
+  await button("Retry report");
   await page.getByText("3 of 4").waitFor();
   await snap("dashboard");
   await button("Month to date");
